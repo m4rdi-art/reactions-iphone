@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Reactions ala iPhone</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #070b16; color: #fff;
+    font-family: system-ui, -apple-system, sans-serif; overflow: hidden;
+    -webkit-user-select: none; user-select: none; }
+  #video { position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; transform: scaleX(-1); will-change: transform; }
+  #video.rear { transform: none; }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #hud { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding: 10px 12px max(14px, env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, rgba(0,0,0,.72)); text-shadow: 0 1px 4px #000; }
+  #status { font-size: 13px; margin-bottom: 8px; min-height: 18px; line-height: 1.35; }
+  #bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  button { background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.4);
+    border-radius: 999px; padding: 7px 10px; font-size: 17px; line-height: 1; cursor: pointer;
+    touch-action: manipulation; }
+  button.txt { font-size: 12px; padding: 8px 11px; font-weight: 600; }
+  button:active { background: rgba(255,255,255,.35); }
+  #recBtn { background: rgba(239,68,68,.3); border-color: rgba(252,165,165,.75); display: inline-flex; align-items: center; gap: 6px; }
+  #recBtn.recording { background: #ef4444; border-color: #fff; animation: recPulse 1.1s infinite; }
+  #recDot { width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d; display: inline-block; }
+  #recBtn.recording #recDot { background: #fff; border-radius: 2px; }
+  @keyframes recPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.6); } 50% { box-shadow: 0 0 0 7px rgba(239,68,68,0); } }
+  #recBadge { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 8;
+    display: none; align-items: center; gap: 6px; background: rgba(220,38,38,.92); color: #fff;
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .4px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.5); pointer-events: none; }
+  #recBadge span { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: blink 1s infinite; }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  #help { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 105px; font-size: 11.5px; opacity: .88;
+    text-shadow: 0 1px 4px #000; z-index: 5; line-height: 1.45; pointer-events: none; }
+  #camWarn { position: absolute; top: 56px; left: 12px; right: 12px; z-index: 7; display: none;
+    background: rgba(15, 23, 42, .9); border: 1px solid rgba(251, 191, 36, .65); color: #fef3c7;
+    padding: 10px 12px; border-radius: 14px; font-size: 12.5px; line-height: 1.45; }
+  #camWarn b { color: #fde047; }
+  #camWarn .warnActions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  #toast { position: absolute; top: 64px; left: 0; right: 0; text-align: center; z-index: 6;
+    font-size: 38px; font-weight: 800; text-shadow: 0 2px 12px rgba(0,0,0,.8);
+    opacity: 0; transition: opacity .35s; pointer-events: none; }
+  #audioHint { position: absolute; top: 106px; left: 12px; right: 12px; z-index: 7; display: none; text-align: center;
+    font-size: 12.5px; background: rgba(255,170,0,.92); color: #000; padding: 8px 10px; border-radius: 12px; }
+  @keyframes tpop { 0% { transform: scale(.3) rotate(-8deg); } 60% { transform: scale(1.3) rotate(3deg); } 100% { transform: scale(1); } }
+  #start { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px;
+    background: radial-gradient(circle at 50% 40%, #1d2b4f, #05070f); }
+  #start h1 { margin: 0; font-size: 28px; }
+  #start p { margin: 0; opacity: .82; max-width: 420px; line-height: 1.5; font-size: 14px; }
+  #startBtn { font-size: 19px; padding: 14px 26px; background: #3b82f6; border-color: #93c5fd; font-weight: 700; }
+
+  /* Modal hasil rekaman untuk HP */
+  #recModal { position: absolute; inset: 0; z-index: 30; display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; padding: 18px;
+    background: rgba(5, 8, 18, .94); backdrop-filter: blur(8px); }
+  #recModal h2 { margin: 0; font-size: 18px; }
+  #recPreview { width: 100%; max-width: 360px; max-height: 60vh; border-radius: 16px;
+    background: #000; border: 1px solid rgba(255,255,255,.25); object-fit: contain; }
+  #recActions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  #saveVidBtn { background: #22c55e; border-color: #86efac; color: #052e16; font-weight: 700; }
+  #shareVidBtn { background: #3b82f6; border-color: #93c5fd; font-weight: 700; }
+  #closeModalBtn { background: rgba(255,255,255,.15); }
+  #recNote { font-size: 12px; opacity: .78; text-align: center; max-width: 340px; margin: 0; line-height: 1.4; }
+</style>
+</head>
+<body>
+<video id="video" autoplay playsinline muted></video>
+<canvas id="fx"></canvas>
+<div id="recBadge"><span></span><b id="recTimer">REC 00:00</b></div>
+<div id="help">
+  ❤️ hati · 👍 jempol naik · 👎 jempol turun · ✌️ balon<br>
+  ✌️✌️ confetti · 👍👍 kembang api · 👎👎 awan hujan · 🤘🤘 laser
+</div>
+<div id="camWarn">
+  <div id="camWarnText"></div>
+  <div class="warnActions">
+    <button id="retryCamBtn" class="txt">🔄 Coba Kamera Lagi</button>
+    <button id="hideWarnBtn" class="txt">Pakai Tombol Emoji Saja</button>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="audioHint">🔇 Suara belum aktif — ketuk layar sekali. (iPhone: matikan mode senyap)</div>
+<div id="hud">
+  <div id="status">Siap dimulai…</div>
+  <div id="bar"></div>
+</div>
+<div id="start">
+  <h1>Reactions ala iPhone</h1>
+  <p>Buka lewat link <b>HTTPS</b> (bukan langsung dari file manager) agar kamera HP aktif.
+     Jika tanpa kamera, tombol emoji &amp; rekam layar tetap bisa dipakai.</p>
+  <button id="startBtn">▶ Mulai (Kamera + Suara)</button>
+</div>
+
+<div id="recModal">
+  <h2>Hasil Rekaman</h2>
+  <video id="recPreview" controls playsinline loop></video>
+  <div id="recActions">
+    <button id="saveVidBtn" class="txt">⬇️ Simpan Video</button>
+    <button id="shareVidBtn" class="txt">📤 Bagikan / Galeri</button>
+    <button id="closeModalBtn" class="txt">✕ Tutup</button>
+  </div>
+  <p id="recNote">Di iPhone, tekan <b>Bagikan / Galeri</b> lalu pilih <b>Simpan Video</b> agar masuk ke Foto.</p>
+</div>
+
+<script type="module">
+/* ================= Pengaturan ================= */
+const DETECT_INTERVAL = 85;
+const SEG_INTERVAL = 65;
+const HIST = 6;
+const VOTES_TWO_HANDS = 2;
+const VOTES_ONE_HAND = 3;
+const KEEP_MS = 600;
+const MANUAL_MS = 2500;
+const MAX_RAIN = 320;
+const MAX_PARTS = 550;
+const VOLUME = 1.0;
+const LOUD = 1.9;
+const EXT = { i: 1.6, m: 1.6, r: 1.6, p: 1.45 };
+const CURL = 1.4;
+const EXT_ANGLE = 150, CURL_ANGLE = 120;
+const THUMB_DIR = 0.6;
+
+/* ================= Setup dasar ================= */
+const video = document.getElementById("video");
+const canvas = document.getElementById("fx");
+const ctx = canvas.getContext("2d", { desynchronized: true });
+const statusEl = document.getElementById("status");
+const audioHintEl = document.getElementById("audioHint");
+const toastEl = document.getElementById("toast");
+const camWarnEl = document.getElementById("camWarn");
+const camWarnTextEl = document.getElementById("camWarnText");
+
+let W = 0, H = 0, BEAM_LEN = 0;
+let facingMode = "user";
+let cameraReady = false;
+const vig = document.createElement("canvas");
+
+function resize() {
+  W = canvas.width = innerWidth; H = canvas.height = innerHeight;
+  BEAM_LEN = Math.hypot(W, H);
+  vig.width = W; vig.height = H;
+  const v = vig.getContext("2d");
+  const g = v.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(5,10,25,0.75)");
+  v.fillStyle = g; v.fillRect(0, 0, W, H);
+}
+addEventListener("resize", resize); resize();
+
+const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const rand = (a, b) => a + Math.random() * (b - a);
+const now = () => performance.now();
+
+function makeSprite(ch, size = 128) {
+  const c = document.createElement("canvas"); c.width = c.height = size;
+  const x = c.getContext("2d");
+  x.font = `${size * 0.78}px ${EMOJI_FONT}`; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(ch, size / 2, size / 2 + size * 0.04);
+  return c;
+}
+const SPR = { heart: makeSprite("❤️"), up: makeSprite("👍"), down: makeSprite("👎"), star: makeSprite("⭐"),
+  spark2: makeSprite("✨"), pink: makeSprite("💖"), tada: makeSprite("🎊"), cry: makeSprite("💔") };
+
+/* ================= Sprite Awan Mendung ================= */
+function makeCloudSprite(rTop, gTop, bTop, rBot, gBot, bBot, alpha) {
+  const cw = 320, ch = 180;
+  const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+  const x = c.getContext("2d");
+  const puffs = [
+    [75, 108, 56], [125, 84, 68], [182, 78, 72], [238, 96, 58],
+    [102, 118, 52], [160, 115, 62], [214, 118, 52]
+  ];
+  for (const [px, py, pr] of puffs) {
+    const gr = x.createRadialGradient(px, py - pr * 0.25, pr * 0.1, px, py, pr);
+    gr.addColorStop(0, `rgba(${rTop},${gTop},${bTop},${alpha})`);
+    gr.addColorStop(0.62, `rgba(${rBot},${gBot},${bBot},${alpha * 0.92})`);
+    gr.addColorStop(1, `rgba(${rBot},${gBot},${bBot},0)`);
+    x.fillStyle = gr;
+    x.beginPath(); x.arc(px, py, pr, 0, 6.283); x.fill();
+  }
+  return c;
+}
+const CLOUD_SPR = {
+  back: makeCloudSprite(24, 34, 54, 14, 21, 36, 0.92),
+  front: makeCloudSprite(68, 86, 116, 32, 45, 70, 0.9),
+  glow: makeCloudSprite(210, 230, 255, 140, 175, 255, 0.75)
+};
+const CLOUDS = Array.from({ length: 14 }, (_, i) => ({
+  layer: i < 6 ? 0 : 1,
+  u: (i % 7) / 6.2 - 0.08 + (i >= 6 ? 0.05 : 0),
+  yFrac: i < 6 ? rand(-0.04, 0.03) : rand(0.01, 0.075),
+  scale: i < 6 ? rand(1.15, 1.55) : rand(0.95, 1.35),
+  speed: (i < 6 ? 0.008 : 0.015) * (i % 2 ? 1 : -0.7),
+  ph: rand(0, 6.28)
+}));
+
+let toastTimer = 0;
+function toast(text) {
+  toastEl.textContent = text; toastEl.style.opacity = 1;
+  toastEl.style.animation = "none"; void toastEl.offsetWidth; toastEl.style.animation = "tpop .5s ease-out";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.style.opacity = 0; }, 1300);
+}
+
+/* ================= SUARA ================= */
+let AC = null, master = null, analyser = null, noiseBuf = null, rainGain = null, recDest = null, muted = false;
+const lvBuf = new Float32Array(256);
+
+let silentEl = null;
+function silentWav() {
+  const n = 8000, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+  v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+}
+function unlockIOS() {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+  if (silentEl) return;
+  silentEl = document.createElement("audio");
+  silentEl.src = silentWav();
+  silentEl.loop = true; silentEl.setAttribute("playsinline", "");
+  silentEl.play().catch(() => {});
+}
+function audioInit() {
+  unlockIOS();
+  if (AC) { if (AC.state !== "running") AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    AC.onstatechange = () => { if (AC.state !== "running") AC.resume().catch(() => {}); };
+    master = AC.createGain(); master.gain.value = VOLUME;
+    const comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
+    analyser = AC.createAnalyser(); analyser.fftSize = 256;
+    master.connect(comp); comp.connect(analyser); comp.connect(AC.destination);
+    try {
+      recDest = AC.createMediaStreamDestination();
+      comp.connect(recDest);
+    } catch (e) { recDest = null; }
+    noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const hp = AC.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 900;
+    const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 8000;
+    rainGain = AC.createGain(); rainGain.gain.value = 0;
+    src.connect(hp); hp.connect(lp); lp.connect(rainGain); rainGain.connect(master); src.start();
+    AC.resume();
+    setTimeout(() => sfx.hello(), 150);
+  } catch (e) { AC = null; }
+}
+["pointerdown", "touchend", "keydown", "click"].forEach(ev =>
+  addEventListener(ev, () => { if (AC && AC.state !== "running") AC.resume(); }, { passive: true }));
+const can = () => AC && !muted;
+function level() {
+  if (!analyser) return 0;
+  analyser.getFloatTimeDomainData(lvBuf);
+  let s = 0; for (let i = 0; i < lvBuf.length; i++) s += lvBuf[i] * lvBuf[i];
+  return Math.sqrt(s / lvBuf.length);
+}
+function env(g, t, attack, dur, peak) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + dur);
+}
+function tone(f, dur, o = {}) {
+  if (!can()) return;
+  const { type = "sine", vol = 0.25, slide = null, at = 0, attack = 0.01, lp = null } = o;
+  const t = AC.currentTime + at;
+  const osc = AC.createOscillator(), g = AC.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(f, t);
+  if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + attack + dur);
+  let fl = null;
+  if (lp) { fl = AC.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = lp; osc.connect(fl); fl.connect(g); }
+  else osc.connect(g);
+  env(g, t, attack, dur, vol * LOUD); g.connect(master);
+  osc.onended = () => { osc.disconnect(); if (fl) fl.disconnect(); g.disconnect(); };
+  osc.start(t); osc.stop(t + attack + dur + 0.05);
+}
+function noise(dur, o = {}) {
+  if (!can()) return;
+  const { type = "lowpass", freq = 1000, slide = null, q = 0.7, vol = 0.3, at = 0, attack = 0.005 } = o;
+  const t = AC.currentTime + at;
+  const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const f = AC.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t);
+  if (slide) f.frequency.exponentialRampToValueAtTime(slide, t + attack + dur);
+  const g = AC.createGain(); env(g, t, attack, dur, vol * LOUD);
+  src.connect(f); f.connect(g); g.connect(master);
+  src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); };
+  src.start(t, Math.random() * 1.5); src.stop(t + attack + dur + 0.05);
+}
+const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+let lastCrackle = 0, lastGlitter = 0;
+const sfx = {
+  up()     { tone(880, 0.18, { type: "triangle", vol: 0.28 }); tone(1318.5, 0.35, { type: "triangle", vol: 0.28, at: 0.1 }); },
+  down()   { tone(240, 0.38, { type: "sawtooth", vol: 0.16, slide: 110, lp: 800 });
+             tone(200, 0.45, { type: "sawtooth", vol: 0.16, slide: 85, lp: 700, at: 0.42 }); },
+  heartsStart() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.28, { type: "triangle", vol: 0.22, at: i * 0.07 })); },
+  chime()  { tone(PENTA[(Math.random() * PENTA.length) | 0], 0.35, { type: "sine", vol: 0.16 }); },
+  blip()   { tone(380, 0.14, { vol: 0.2, slide: 820 }); tone(520, 0.14, { vol: 0.16, slide: 1000, at: 0.09 }); },
+  pop()    { noise(0.09, { type: "highpass", freq: 1500, vol: 0.4 }); tone(260, 0.08, { vol: 0.3, slide: 80 }); },
+  partyPop() { noise(0.14, { type: "bandpass", freq: 1800, q: 1, vol: 0.55 }); tone(170, 0.16, { vol: 0.5, slide: 45 });
+               noise(0.7, { type: "highpass", freq: 6000, vol: 0.09, at: 0.05, attack: 0.1 }); },
+  crinkle(){ noise(0.05, { type: "highpass", freq: 5000, vol: 0.05 }); },
+  zap()    { tone(2400, 0.2, { type: "sawtooth", vol: 0.09, slide: 160, lp: 5000 }); },
+  whistle(){ tone(500, 0.55, { vol: 0.07, slide: 1900, attack: 0.05 }); },
+  boom()   { noise(0.9, { type: "lowpass", freq: 700, slide: 90, vol: 0.7, attack: 0.01 }); tone(90, 0.5, { vol: 0.55, slide: 40 }); },
+  crackle(){ if (now() - lastCrackle < 250) return; lastCrackle = now();
+             for (let i = 0; i < 3; i++) noise(0.04, { type: "highpass", freq: rand(3000, 7000), vol: 0.15, at: 0.15 + Math.random() * 0.5 }); },
+  hello()  { tone(1046.5, 0.2, { type: "triangle", vol: 0.3 }); tone(1568, 0.3, { type: "triangle", vol: 0.3, at: 0.12 }); },
+  kick()   { tone(150, 0.18, { vol: 0.8, slide: 40 }); },
+  hat()    { noise(0.04, { type: "highpass", freq: 7000, vol: 0.12 }); },
+  horn()   { tone(420, 0.35, { type: "sawtooth", vol: 0.14, slide: 520, lp: 1800 }); tone(630, 0.35, { type: "sawtooth", vol: 0.1, slide: 780, lp: 1800 }); },
+  sad()    { [[311, 0], [294, 0.45], [277, 0.9]].forEach(([f, a]) => tone(f, 0.45, { type: "sawtooth", vol: 0.2, at: a, lp: 900 }));
+             tone(262, 1.1, { type: "sawtooth", vol: 0.2, at: 1.35, slide: 200, lp: 700 }); },
+  glitter(){ if (now() - lastGlitter < 250) return; lastGlitter = now();
+             for (let i = 0; i < 3; i++) tone(rand(1800, 3200), 0.12, { vol: 0.12, at: i * 0.06 }); },
+  thunder(){ noise(2.6, { type: "lowpass", freq: 260, slide: 60, vol: 0.95, attack: 0.08 }); tone(55, 1.6, { vol: 0.4, slide: 32, attack: 0.1 }); }
+};
+
+/* ================= Status efek ================= */
+const until = {}, wasActive = {};
+let anchor = null;
+const isActive = n => now() < (until[n] || 0);
+function trigger(name, ms) { until[name] = Math.max(until[name] || 0, now() + ms); }
+
+/* ================= Partikel ================= */
+const parts = [];
+const push = p => { if (parts.length < MAX_PARTS) parts.push(p); };
+const COLORS = ["#ff4d6d", "#ffd23f", "#4dabf7", "#51cf66", "#cc5de8", "#ff922b"];
+
+function spawnHeart() {
+  const a = anchor || { x: W / 2, y: H / 2 };
+  push({ k: "heart", x: a.x + rand(-40, 40), y: a.y + rand(-20, 20), vx: rand(-0.6, 0.6), vy: rand(-3.5, -1.5),
+    size: rand(30, 72), life: 0, max: rand(60, 105), ph: rand(0, 6.28) });
+}
+function spawnBalloon() {
+  const ci = (Math.random() * COLORS.length) | 0;
+  push({ k: "balloon", x: rand(0.05 * W, 0.95 * W), y: H + 80, vy: rand(-3.2, -1.6), r: rand(26, 44),
+    color: COLORS[ci], pal: BALLOON_PAL[ci], ph: rand(0, 6.28), life: 0,
+    popY: Math.random() < 0.6 ? rand(0.1 * H, 0.65 * H) : -1 });
+}
+function spawnConfetti() {
+  push({ k: "confetti", x: rand(0, W), y: -10, vx: rand(-1.2, 1.2), vy: rand(2, 5), rot: rand(0, 6.28),
+    vr: rand(-0.2, 0.2), flip: rand(0, 6.28), w: rand(7, 12), h: rand(10, 18),
+    color: COLORS[(Math.random() * COLORS.length) | 0] });
+}
+
+/* ===== Percikan ringan ===== */
+const PAL_H = [0, 15, 30, 45, 60, 90, 130, 170, 200, 220, 260, 290, 320, 345];
+const WHITE = PAL_H.length, NC = WHITE + 1, ALPHAS = [1, 0.7, 0.45, 0.2], SP_MAX = 1800;
+const BALLOON_PAL = [13, 3, 8, 6, 11, 2];
+const STY = [];
+for (let c = 0; c < NC; c++) for (const a of ALPHAS) STY.push(c === WHITE ? `rgba(255,246,210,${a})` : `hsla(${PAL_H[c]},100%,66%,${a})`);
+const F = () => new Float32Array(SP_MAX);
+const sp = { n: 0, x: F(), y: F(), px: F(), py: F(), vx: F(), vy: F(), life: F(), max: F(), col: new Uint8Array(SP_MAX) };
+const buckets = Array.from({ length: NC * 4 }, () => []);
+function spark(x, y, vx, vy, max, col) {
+  if (sp.n >= SP_MAX) return;
+  const i = sp.n++;
+  sp.x[i] = sp.px[i] = x; sp.y[i] = sp.py[i] = y; sp.vx[i] = vx; sp.vy[i] = vy; sp.life[i] = 0; sp.max[i] = max; sp.col[i] = col;
+}
+function updateSparks(k) {
+  const fr = 1 - 0.015 * k;
+  for (let i = sp.n - 1; i >= 0; i--) {
+    sp.life[i] += k;
+    if (sp.life[i] >= sp.max[i]) {
+      const l = --sp.n;
+      if (i !== l) {
+        sp.x[i] = sp.x[l]; sp.y[i] = sp.y[l]; sp.px[i] = sp.px[l]; sp.py[i] = sp.py[l];
+        sp.vx[i] = sp.vx[l]; sp.vy[i] = sp.vy[l]; sp.life[i] = sp.life[l]; sp.max[i] = sp.max[l]; sp.col[i] = sp.col[l];
+      }
+      continue;
+    }
+    sp.px[i] = sp.x[i]; sp.py[i] = sp.y[i];
+    sp.vy[i] += 0.05 * k; sp.vx[i] *= fr; sp.vy[i] *= fr;
+    sp.x[i] += sp.vx[i] * k; sp.y[i] += sp.vy[i] * k;
+  }
+}
+function drawSparks() {
+  if (!sp.n) return;
+  for (let i = 0; i < sp.n; i++) buckets[sp.col[i] * 4 + Math.min(3, (sp.life[i] / sp.max[i] * 4) | 0)].push(i);
+  ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineWidth = 2.8; ctx.lineCap = "round";
+  for (let b = 0; b < buckets.length; b++) {
+    const arr = buckets[b]; if (!arr.length) continue;
+    ctx.strokeStyle = STY[b]; ctx.beginPath();
+    for (let j = 0; j < arr.length; j++) { const i = arr[j]; ctx.moveTo(sp.px[i], sp.py[i]); ctx.lineTo(sp.x[i], sp.y[i]); }
+    ctx.stroke(); arr.length = 0;
+  }
+  ctx.restore();
+}
+function burst(x, y, col, n = 14, speed = 4) {
+  for (let i = 0; i < n; i++) { const a = rand(0, 6.28), v = rand(1, speed); spark(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(25, 45), col); }
+}
+function launchRocket() {
+  push({ k: "rocket", x: rand(0.15 * W, 0.85 * W), y: H + 10, vy: -rand(9, 13), targetY: rand(0.15 * H, 0.45 * H), col: (Math.random() * PAL_H.length) | 0 });
+  sfx.whistle();
+}
+let lastBoom = 0;
+function explode(x, y, c1) {
+  const c2 = (c1 + 2 + ((Math.random() * 3) | 0)) % PAL_H.length, shape = ["sphere", "ring", "heart", "double"][(Math.random() * 4) | 0];
+  if (shape === "sphere") for (let i = 0; i < 95; i++) { const a = rand(0, 6.28), v = rand(1, 7); spark(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(55, 100), i % 2 ? c1 : c2); }
+  else if (shape === "ring") for (let i = 0; i < 72; i++) { const t = i / 72 * 6.283, v = i % 3 ? 5.2 : 3; spark(x, y, Math.cos(t) * v, Math.sin(t) * v, rand(60, 95), i % 3 ? c1 : c2); }
+  else if (shape === "heart") for (let i = 0; i < 72; i++) { const t = i / 72 * 6.283, s = Math.sin(t);
+    spark(x, y, s * s * s * 5.2, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16 * 5.2, rand(65, 95), 0); }
+  else { for (let i = 0; i < 60; i++) { const a = rand(0, 6.28), v = rand(1, 5); spark(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(60, 100), c1); }
+         for (let i = 0; i < 35; i++) { const a = rand(0, 6.28), v = rand(5, 8); spark(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(35, 60), WHITE); } }
+  push({ k: "ring", x, y, r: 4, life: 0, max: 18, color: `hsl(${PAL_H[c1]},100%,70%)` });
+  emojiBurst(SPR.spark2, x, y, 5, 6, 34, 0.05); flashScreen("255,255,255", 0.12);
+  if (now() - lastBoom > 90) { lastBoom = now(); sfx.boom(); sfx.crackle(); }
+}
+function emojiBurst(spr, x, y, n, speed, size, grav = 0.12) {
+  for (let i = 0; i < n; i++) { const a = rand(0, 6.28), v = rand(2, speed);
+    push({ k: "emoji", spr, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, g: grav, size: rand(size * 0.6, size),
+      rot: rand(0, 6.28), vr: rand(-0.15, 0.15), life: 0, max: rand(50, 90) }); }
+}
+function cannon() {
+  for (const left of [true, false]) for (let i = 0; i < 42; i++) {
+    const a = left ? -rand(0.4, 1.2) : -Math.PI + rand(0.4, 1.2), v = rand(10, 20);
+    push({ k: "confetti", x: left ? 0 : W, y: H - 5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0.35, rot: rand(0, 6.28),
+      vr: rand(-0.3, 0.3), flip: rand(0, 6.28), w: rand(8, 14), h: rand(12, 20), color: COLORS[(Math.random() * COLORS.length) | 0] });
+  }
+}
+let fl = { c: "255,255,255", a: 0 };
+function flashScreen(c, a = 0.45) { fl = { c, a }; }
+function drawFlash(k) { if (fl.a < 0.01) return; ctx.fillStyle = `rgba(${fl.c},${fl.a})`; ctx.fillRect(0, 0, W, H); fl.a *= Math.pow(0.9, k); }
+function spawnPop(which) {
+  push({ k: "pop", spr: SPR[which], life: 0, max: 75 });
+  push({ k: "ring", x: W / 2, y: H / 2, r: 10, life: 0, max: 30, color: which === "up" ? "#ffd23f" : "#8aa4ff", big: true });
+}
+
+/* ================= Hujan + Awan Mendung + Petir ================= */
+const drops = Array.from({ length: MAX_RAIN }, () => ({
+  x: Math.random() * (innerWidth + 150), y: rand(innerHeight * 0.08, innerHeight),
+  v: 14 + Math.random() * 14, len: 14 + Math.random() * 22
+}));
+let rainI = 0, flash = 0, bolt = null, nextBolt = 0;
+function makeBolt() {
+  const pts = []; let x = rand(0.2 * W, 0.8 * W), y = H * rand(0.08, 0.14); pts.push([x, y]);
+  const endY = H * rand(0.55, 0.85);
+  while (y < endY) { y += rand(20, 50); x += rand(-35, 35); pts.push([x, y]); }
+  bolt = { pts, life: 1 }; flash = 1;
+  setTimeout(sfx.thunder, rand(250, 900));
+}
+function drawClouds(k, alpha, lightning) {
+  const cwBase = Math.max(260, W * 0.34);
+  const chBase = cwBase * (180 / 320);
+  const slideY = (1 - alpha) * (-chBase * 0.85);
+  const t = now() * 0.001;
+
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, alpha * 1.3);
+  for (let i = 0; i < CLOUDS.length; i++) {
+    const cl = CLOUDS[i];
+    cl.u += cl.speed * k * 0.016;
+    if (cl.u > 1.2) cl.u -= 1.4;
+    else if (cl.u < -0.25) cl.u += 1.4;
+
+    const w = cwBase * cl.scale;
+    const h = chBase * cl.scale;
+    const x = cl.u * W - w * 0.5;
+    const y = slideY + cl.yFrac * H + Math.sin(t + cl.ph) * 4;
+    const spr = cl.layer === 0 ? CLOUD_SPR.back : CLOUD_SPR.front;
+    ctx.drawImage(spr, x, y, w, h);
+
+    if (lightning > 0.04 && cl.layer === 1) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = Math.min(0.85, lightning * alpha * 0.85);
+      ctx.drawImage(CLOUD_SPR.glow, x, y, w, h);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+function drawRain(k) {
+  rainI += ((isActive("rain") ? 1 : 0) - rainI) * Math.min(1, 0.08 * k);
+  if (AC && rainGain) rainGain.gain.setTargetAtTime(muted ? 0 : rainI * 0.26, AC.currentTime, 0.12);
+  if (rainI < 0.02) { nextBolt = now() + 1200; return; }
+  ctx.fillStyle = `rgba(15,30,55,${0.32 * rainI})`; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = rainI; ctx.drawImage(vig, 0, 0); ctx.globalAlpha = 1;
+
+  const n = Math.floor(MAX_RAIN * rainI);
+  const cloudBottom = Math.max(40, H * 0.13);
+  ctx.lineCap = "round";
+  for (let b = 0; b < 3; b++) {
+    ctx.strokeStyle = `rgba(210,230,255,${(0.35 + b * 0.2) * Math.min(1, rainI * 1.3)})`;
+    ctx.lineWidth = 1.4 + b * 0.8; ctx.beginPath();
+    for (let i = b; i < n; i += 3) {
+      const d = drops[i];
+      ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.len * 0.2, d.y + d.len);
+      d.y += d.v * k; d.x -= d.v * 0.2 * k;
+      if (d.y > H) {
+        if (rainI > 0.3 && parts.length < 350 && Math.random() < 0.1)
+          push({ k: "ripple", x: d.x, y: H - rand(4, 60), r: 2, life: 0, max: 28 });
+        d.y = rand(cloudBottom * 0.45, cloudBottom);
+        d.x = Math.random() * (W + 150);
+      }
+    }
+    ctx.stroke();
+  }
+
+  if (rainI > 0.7 && now() > nextBolt) { nextBolt = now() + rand(2500, 6000); makeBolt(); }
+  if (bolt) {
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = bolt.life; ctx.lineJoin = "round";
+    ctx.beginPath(); bolt.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    ctx.strokeStyle = "rgba(150,180,255,.5)"; ctx.lineWidth = 9; ctx.stroke();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+    bolt.life -= 0.07 * k; if (bolt.life <= 0) bolt = null;
+  }
+
+  drawClouds(k, rainI, flash);
+
+  if (flash > 0.01) { ctx.fillStyle = `rgba(235,240,255,${flash * 0.5})`; ctx.fillRect(0, 0, W, H); flash *= Math.pow(0.88, k); }
+}
+
+/* ================= Laser (di belakang subjek/orang) ================= */
+let laserI = 0;
+function drawLaser(k) {
+  laserI += ((isActive("laser") ? 1 : 0) - laserI) * Math.min(1, 0.18 * k);
+  if (laserI < 0.02) return;
+  const t = now();
+  ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+  ctx.fillStyle = `hsla(${(t / 8) % 360},100%,50%,${0.09 * laserI * (0.6 + 0.4 * Math.sin(t / 115))})`; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 8; i++) {
+    const left = i % 2 === 0, ox = left ? 0 : W, oy = H * 0.92;
+    const ang = (left ? -0.9 : -Math.PI + 0.9) + Math.sin(t / 350 + i * 1.3) * 0.55;
+    const ex = ox + Math.cos(ang) * BEAM_LEN, ey = oy + Math.sin(ang) * BEAM_LEN, hue = (i * 47 + t / 12) % 360;
+    if (laserI > 0.3) {
+      ctx.strokeStyle = `hsla(${hue},100%,55%,${0.22 * laserI})`; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();
+    }
+    ctx.strokeStyle = `hsla(${hue},100%,75%,${0.9 * laserI})`; ctx.lineWidth = 2.8;
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();
+  }
+  ctx.restore();
+
+  if (hasMask && cameraReady && video.videoWidth && video.videoHeight) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s;
+    const ox = (W - dw) / 2, oy = (H - dh) / 2;
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.globalAlpha = 0.94;
+    ctx.drawImage(maskCanvas, ox, oy, dw, dh);
+    ctx.restore();
+  }
+}
+
+/* ================= Emisi ================= */
+let beat = 0;
+const lastEmit = { balloon: 0, firework: 0, chime: 0, zap: 0, crinkle: 0 };
+const ALL = ["hearts", "laser", "fireworks", "rain", "confetti", "thumbup", "thumbdown", "balloons"];
+const TOAST = { hearts: "❤️ Hati", laser: "🤘 Laser", fireworks: "🎆 Kembang api", rain: "🌧️ Hujan",
+  confetti: "🎉 Confetti", thumbup: "👍", thumbdown: "👎", balloons: "🎈 Balon" };
+
+function onStart(n) {
+  toast(TOAST[n]);
+  const a = anchor || { x: W / 2, y: H / 2 };
+  switch (n) {
+    case "thumbup": spawnPop("up"); burst(W / 2, H / 2, 3, 36, 8); emojiBurst(SPR.star, W / 2, H / 2, 18, 10, 56);
+      emojiBurst(SPR.up, W / 2, H / 2, 6, 8, 70); flashScreen("255,210,63"); sfx.up(); sfx.glitter(); break;
+    case "thumbdown": spawnPop("down"); emojiBurst(SPR.cry, W / 2, H * 0.35, 14, 4, 56, 0.22); flashScreen("80,110,255", 0.35); sfx.sad(); break;
+    case "hearts": emojiBurst(SPR.pink, a.x, a.y, 14, 8, 60, -0.02); flashScreen("255,80,140", 0.3); sfx.heartsStart(); break;
+    case "balloons": emojiBurst(SPR.tada, W / 2, H * 0.8, 10, 12, 60, 0.2); sfx.blip(); sfx.horn(); break;
+    case "confetti": cannon(); flashScreen("255,255,255", 0.3); sfx.partyPop(); sfx.horn(); break;
+    case "laser": flashScreen("160,80,255", 0.3); sfx.zap(); break;
+    case "rain": nextBolt = now() + 1200; break;
+    case "fireworks": lastEmit.firework = now(); for (let i = 0; i < 4; i++) setTimeout(launchRocket, i * 90); break;
+  }
+}
+function emit(k) {
+  const t = now();
+  for (const n of ALL) { const a = isActive(n); if (a && !wasActive[n]) onStart(n); wasActive[n] = a; }
+  if (isActive("hearts")) { spawnHeart(); if (k > 0.8) spawnHeart(); if (t - lastEmit.chime > 170) { lastEmit.chime = t; sfx.chime(); } }
+  if (isActive("balloons") && t - lastEmit.balloon > 90) { lastEmit.balloon = t; spawnBalloon(); }
+  if (isActive("confetti")) { for (let i = 0; i < 5; i++) spawnConfetti(); if (t - lastEmit.crinkle > 220) { lastEmit.crinkle = t; sfx.crinkle(); } }
+  if (isActive("fireworks") && t - lastEmit.firework > 350) { lastEmit.firework = t; launchRocket(); if (Math.random() < 0.35) setTimeout(launchRocket, 120); }
+  if (isActive("laser") && t - lastEmit.zap > 230) { lastEmit.zap = t; beat++; (beat % 2 ? sfx.kick : sfx.hat)(); if (beat % 4 === 0) sfx.zap(); }
+}
+
+/* ================= Gambar partikel ================= */
+function drawParts(k) {
+  let dirtyTransform = false;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; let dead = false;
+    switch (p.k) {
+      case "pop": {
+        if (dirtyTransform) { ctx.setTransform(1, 0, 0, 1, 0, 0); dirtyTransform = false; }
+        p.life += k; const t = p.life / p.max;
+        const e = t < 0.25 ? (t / 0.25) : 1;
+        const bounce = e < 1 ? 1.25 * Math.sin(e * Math.PI / 2) : 1 + 0.06 * Math.sin((t - 0.25) * 18) * (1 - t);
+        const s = Math.min(W, H) * 0.38 * (t < 0.25 ? bounce * e : bounce);
+        ctx.globalAlpha = t > 0.7 ? Math.max(0, 1 - (t - 0.7) / 0.3) : 1;
+        ctx.drawImage(p.spr, W / 2 - s / 2, H / 2 - s / 2, s, s); ctx.globalAlpha = 1;
+        dead = t >= 1; break;
+      }
+      case "emoji": {
+        p.life += k; p.vy += p.g * k; p.x += p.vx * k; p.y += p.vy * k; p.rot += p.vr * k;
+        ctx.globalAlpha = Math.max(0, Math.min(1, (p.max - p.life) / 20));
+        const c = Math.cos(p.rot), sn = Math.sin(p.rot);
+        ctx.setTransform(c, sn, -sn, c, p.x, p.y); dirtyTransform = true;
+        ctx.drawImage(p.spr, -p.size / 2, -p.size / 2, p.size, p.size);
+        ctx.globalAlpha = 1;
+        dead = p.life >= p.max; break;
+      }
+      case "ring": {
+        if (dirtyTransform) { ctx.setTransform(1, 0, 0, 1, 0, 0); dirtyTransform = false; }
+        p.life += k; const t = p.life / p.max;
+        ctx.globalAlpha = Math.max(0, 1 - t); ctx.strokeStyle = p.color; ctx.lineWidth = p.big ? 5 : 3;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r + t * (p.big ? Math.min(W, H) * 0.45 : 70), 0, 6.283); ctx.stroke();
+        ctx.globalAlpha = 1; dead = t >= 1; break;
+      }
+      case "heart": {
+        if (dirtyTransform) { ctx.setTransform(1, 0, 0, 1, 0, 0); dirtyTransform = false; }
+        p.life += k; p.x += p.vx * k; p.y += p.vy * k;
+        const sz = p.size * (1 + 0.1 * Math.sin(p.life / 4)), sx = Math.sin(p.life / 9 + p.ph) * 10;
+        ctx.globalAlpha = Math.max(0, 1 - p.life / p.max);
+        ctx.drawImage(Math.sin(p.ph * 9) > 0.3 ? SPR.pink : SPR.heart, p.x + sx - sz / 2, p.y - sz / 2, sz, sz); ctx.globalAlpha = 1;
+        dead = p.life >= p.max; break;
+      }
+      case "balloon": {
+        if (dirtyTransform) { ctx.setTransform(1, 0, 0, 1, 0, 0); dirtyTransform = false; }
+        p.life += k; p.y += p.vy * k;
+        const x = p.x + Math.sin(p.life / 25 + p.ph) * 14;
+        ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x, p.y + p.r * 1.25);
+        ctx.quadraticCurveTo(x + 8, p.y + p.r * 2.2, x - 4, p.y + p.r * 3.2); ctx.stroke();
+        ctx.fillStyle = p.color; ctx.beginPath(); ctx.ellipse(x, p.y, p.r * 0.8, p.r * 1.05, 0, 0, 6.283); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath();
+        ctx.ellipse(x - p.r * 0.3, p.y - p.r * 0.35, p.r * 0.14, p.r * 0.3, 0.5, 0, 6.283); ctx.fill();
+        if (p.popY > 0 && p.y < p.popY) { burst(x, p.y, p.pal, 14, 4.5); emojiBurst(SPR.spark2, x, p.y, 3, 4, 30, 0.04); sfx.pop(); dead = true; }
+        else dead = p.y < -p.r * 4;
+        break;
+      }
+      case "confetti": {
+        if (p.g) { p.vy += p.g * k; p.vx *= 0.985; if (p.vy > 3) p.g = 0; }
+        p.x += p.vx * k + Math.sin(p.flip) * 0.4 * k; p.y += p.vy * k; p.rot += p.vr * k; p.flip += 0.16 * k;
+        const c = Math.cos(p.rot), sn = Math.sin(p.rot);
+        ctx.setTransform(c, sn, -sn, c, p.x, p.y); dirtyTransform = true;
+        ctx.fillStyle = p.color; ctx.fillRect(-p.w / 2, -p.h / 2, p.w * Math.cos(p.flip), p.h);
+        dead = p.y > H + 20; break;
+      }
+      case "spark": {
+        if (dirtyTransform) { ctx.setTransform(1, 0, 0, 1, 0, 0); dirtyTransform = false; }
+        p.life += k; p.px = p.x; p.py = p.y; p.vy += 0.05 * k; p.vx *= 0.985; p.vy *= 0.985;
+        p.x += p.vx * k; p.y += p.vy * k;
+        ctx.globalAlpha = Math.max(0, 1 - p.life / p.max); ctx.strokeStyle = p.color; ctx.lineWidth = p.w; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.globalAlpha = 1;
+        dead = p.life >= p.max; break;
+      }
+      case "rocket": {
+        if (dirtyTransform) { ctx.setTransform(1, 0, 0, 1, 0, 0); dirtyTransform = false; }
+        p.y += p.vy * k;
+        spark(p.x + rand(-1, 1), p.y, rand(-0.3, 0.3), rand(0.5, 1.5), 18, WHITE);
+        ctx.fillStyle = "#fff"; ctx.fillRect(p.x - 1.5, p.y - 6, 3, 10);
+        if (p.y <= p.targetY) { explode(p.x, p.y, p.col); dead = true; }
+        break;
+      }
+      case "ripple": {
+        if (dirtyTransform) { ctx.setTransform(1, 0, 0, 1, 0, 0); dirtyTransform = false; }
+        p.life += k; const t = p.life / p.max;
+        ctx.globalAlpha = Math.max(0, 0.6 * (1 - t)); ctx.strokeStyle = "#dbe8ff"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r + t * 22, (p.r + t * 22) * 0.3, 0, 0, 6.283); ctx.stroke();
+        ctx.globalAlpha = 1; dead = t >= 1; break;
+      }
+    }
+    if (dead) { parts[i] = parts[parts.length - 1]; parts.pop(); }
+  }
+  if (dirtyTransform) ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+/* ================= Klasifikasi gestur ================= */
+const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
+const dist2 = (a, b, vw, vh) => Math.hypot((a.x - b.x) * vw, (a.y - b.y) * vh);
+function angle(a, b, c) {
+  const ux = a.x - b.x, uy = a.y - b.y, uz = (a.z || 0) - (b.z || 0);
+  const vx = c.x - b.x, vy = c.y - b.y, vz = (c.z || 0) - (b.z || 0);
+  const m = Math.hypot(ux, uy, uz) * Math.hypot(vx, vy, vz);
+  return m ? Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy + uz * vz) / m))) * 57.2958 : 0;
+}
+const FINGERS = { i: [5, 6, 8], m: [9, 10, 12], r: [13, 14, 16], p: [17, 18, 20] };
+const _q = Array.from({ length: 21 }, () => ({ x: 0, y: 0, z: 0 }));
+const _st = { i: 0, m: 0, r: 0, p: 0 };
+
+function handLabel(lm, gs, wl) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  let q = wl;
+  if (!q) {
+    for (let i = 0; i < 21; i++) { _q[i].x = lm[i].x * vw; _q[i].y = lm[i].y * vh; _q[i].z = (lm[i].z || 0) * vw; }
+    q = _q;
+  }
+  for (const k in FINGERS) {
+    const f = FINGERS[k];
+    const ang = angle(q[f[0]], q[f[1]], q[f[2]]), far = dist3(q[0], q[f[2]]) / dist3(q[0], q[f[0]]);
+    _st[k] = ang > EXT_ANGLE && far > EXT[k] ? 1 : (ang < CURL_ANGLE || far < CURL ? -1 : 0);
+  }
+  const ext = k => _st[k] === 1, curl = k => _st[k] === -1;
+  const hs = dist3(q[0], q[9]), hs2 = dist2(lm[0], lm[9], vw, vh);
+  const thumbStraight = angle(q[2], q[3], q[4]) > 135 && dist3(q[4], q[5]) > hs * 0.7;
+  const tx = (lm[4].x - lm[2].x) * vw, ty = (lm[4].y - lm[2].y) * vh, dy = ty / (Math.hypot(tx, ty) || 1);
+  const y8 = lm[8].y * vh, y12 = lm[12].y * vh, y16 = lm[16].y * vh, y20 = lm[20].y * vh;
+  const minTipY = Math.min(y8, y12, y16, y20), maxTipY = Math.max(y8, y12, y16, y20);
+  const thY = lm[4].y * vh;
+  const fist = curl("i") && curl("m") && curl("r") && curl("p");
+
+  if (fist && thumbStraight) {
+    if (dy < -THUMB_DIR && thY < minTipY - hs2 * 0.15) return "up";
+    if (dy > THUMB_DIR && thY > maxTipY + hs2 * 0.15) return "down";
+  }
+  if (ext("i") && ext("m") && curl("r") && curl("p")) return "victory";
+  if (ext("i") && ext("p") && curl("m") && curl("r")) return "horns";
+
+  const g = gs && gs[0] && gs[0].score > 0.8 ? gs[0].categoryName : null;
+  const noneExt = !ext("i") && !ext("m") && !ext("r") && !ext("p");
+  if (g === "Thumb_Up" && noneExt && dy < -0.4) return "up";
+  if (g === "Thumb_Down" && noneExt && dy > 0.4) return "down";
+  if (g === "Victory" && ext("i") && ext("m") && !ext("r") && !ext("p")) return "victory";
+  if (g === "ILoveYou" && curl("m") && curl("r")) return "horns";
+  return "other";
+}
+function isHeart(a, b, la, lb) {
+  if (la === "up" || la === "down" || la === "victory" || la === "horns" ||
+      lb === "up" || lb === "down" || lb === "victory" || lb === "horns") return false;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const hs = dist2(a[0], a[9], vw, vh);
+  const dIdx = dist2(a[8], b[8], vw, vh), dTh = dist2(a[4], b[4], vw, vh);
+  const idxY = (a[8].y + b[8].y) * 0.5 * vh, thY = (a[4].y + b[4].y) * 0.5 * vh;
+  return dIdx < hs * 0.7 && dTh < hs * 0.7 && (thY - idxY) > hs * 0.25;
+}
+function classify(lms, labels) {
+  if (!labels.length) return null;
+  if (labels.length >= 2) {
+    if (isHeart(lms[0], lms[1], labels[0], labels[1])) return "hearts";
+    const a = labels[0], b = labels[1];
+    if (a === "horns" && b === "horns") return "laser";
+    if (a === "up" && b === "up") return "fireworks";
+    if (a === "down" && b === "down") return "rain";
+    if (a === "victory" && b === "victory") return "confetti";
+  }
+  for (let i = 0; i < labels.length; i++) {
+    const l = labels[i];
+    if (l === "up") return "thumbup";
+    if (l === "down") return "thumbdown";
+    if (l === "victory") return "balloons";
+  }
+  return null;
+}
+const TWO = ["hearts", "laser", "fireworks", "rain", "confetti"];
+const ONE = ["thumbup", "thumbdown", "balloons"];
+const SUPPRESS = { thumbup: "fireworks", thumbdown: "rain", balloons: "confetti" };
+function decide(history, isActiveFn) {
+  const votes = {};
+  for (let i = 0; i < history.length; i++) { const h = history[i]; if (h) votes[h] = (votes[h] || 0) + 1; }
+  let best = null, bestV = 0;
+  for (let i = 0; i < TWO.length; i++) {
+    const n = TWO[i], v = votes[n] || 0;
+    if (v >= VOTES_TWO_HANDS && v > bestV) { best = n; bestV = v; }
+  }
+  if (best) return best;
+  for (let i = 0; i < ONE.length; i++) {
+    const n = ONE[i], v = votes[n] || 0;
+    if (v >= VOTES_ONE_HAND && v > bestV && !isActiveFn(SUPPRESS[n])) { best = n; bestV = v; }
+  }
+  return best;
+}
+
+function toCanvas(nx, ny) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const s = Math.max(W / vw, H / vh), ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
+  const xRaw = nx * vw * s + ox;
+  return { x: facingMode === "user" ? W - xRaw : xRaw, y: ny * vh * s + oy };
+}
+
+/* ================= Fitur Rekam Video + Audio Efek di HP ================= */
+const recCanvas = document.createElement("canvas");
+const recCtx = recCanvas.getContext("2d", { alpha: false });
+const recBadgeEl = document.getElementById("recBadge");
+const recTimerEl = document.getElementById("recTimer");
+const recModalEl = document.getElementById("recModal");
+const recPreviewEl = document.getElementById("recPreview");
+const saveVidBtn = document.getElementById("saveVidBtn");
+const shareVidBtn = document.getElementById("shareVidBtn");
+const closeModalBtn = document.getElementById("closeModalBtn");
+
+let mediaRecorder = null, recChunks = [], isRecording = false, recStartMs = 0, lastRecDraw = 0;
+let recScale = 1, lastRecUrl = null, lastRecFile = null;
+
+function fmtTime(sec) {
+  const m = String((sec / 60) | 0).padStart(2, "0");
+  const s = String((sec % 60) | 0).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+function drawRecordFrame(t) {
+  if (!isRecording || t - lastRecDraw < 31) return;
+  lastRecDraw = t;
+  const rw = recCanvas.width, rh = recCanvas.height;
+  const bg = recCtx.createLinearGradient(0, 0, 0, rh);
+  bg.addColorStop(0, "#0f172a");
+  bg.addColorStop(1, "#020617");
+  recCtx.fillStyle = bg;
+  recCtx.fillRect(0, 0, rw, rh);
+
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (cameraReady && video.readyState >= 2 && vw && vh) {
+    const s = Math.max(W / vw, H / vh) * recScale;
+    const dw = vw * s, dh = vh * s;
+    const ox = (rw - dw) / 2, oy = (rh - dh) / 2;
+    recCtx.save();
+    if (facingMode === "user") {
+      recCtx.translate(rw, 0);
+      recCtx.scale(-1, 1);
+    }
+    recCtx.drawImage(video, ox, oy, dw, dh);
+    recCtx.restore();
+  }
+  recCtx.drawImage(canvas, 0, 0, rw, rh);
+  recTimerEl.textContent = "REC " + fmtTime((t - recStartMs) / 1000);
+}
+
+function pickMimeType() {
+  if (typeof MediaRecorder === "undefined") return "";
+  const candidates = [
+    "video/mp4;codecs=avc1,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm"
+  ];
+  for (const type of candidates) {
+    try { if (MediaRecorder.isTypeSupported(type)) return type; } catch (e) {}
+  }
+  return "";
+}
+
+async function startRecording() {
+  if (isRecording) return;
+  if (typeof MediaRecorder === "undefined" || !recCanvas.captureStream) {
+    toast("Browser tidak dukung rekam");
+    setStatus("Gunakan Chrome atau Safari versi terbaru untuk merekam.");
+    return;
+  }
+  audioInit();
+  if (AC && AC.state !== "running") { try { await AC.resume(); } catch (e) {} }
+
+  recScale = Math.min(1, 720 / Math.max(1, Math.min(W, H)));
+  recCanvas.width = Math.max(2, Math.round(W * recScale) & ~1);
+  recCanvas.height = Math.max(2, Math.round(H * recScale) & ~1);
+
+  recChunks = [];
+  isRecording = true;
+  recStartMs = now();
+  lastRecDraw = 0;
+  drawRecordFrame(recStartMs);
+
+  const vStream = recCanvas.captureStream(30);
+  const vTracks = vStream.getVideoTracks();
+  const aTracks = recDest ? recDest.stream.getAudioTracks() : [];
+  const mimeType = pickMimeType();
+
+  // Coba rekam video + audio dulu; jika browser HP menolak audio stream, otomatis fallback ke video-only
+  const tryCreate = (withAudio) => {
+    const st = new MediaStream(withAudio && aTracks.length ? [...vTracks, aTracks[0]] : vTracks);
+    try {
+      return {
+        rec: mimeType
+          ? new MediaRecorder(st, { mimeType, videoBitsPerSecond: 3_000_000 })
+          : new MediaRecorder(st),
+        st
+      };
+    } catch (e) {
+      return { rec: new MediaRecorder(st), st };
+    }
+  };
+
+  let activeStream = null;
+  try {
+    const res = tryCreate(true);
+    mediaRecorder = res.rec;
+    activeStream = res.st;
+  } catch (e1) {
+    try {
+      const res = tryCreate(false);
+      mediaRecorder = res.rec;
+      activeStream = res.st;
+    } catch (e2) {
+      isRecording = false;
+      toast("Gagal mulai rekam");
+      setStatus("Gagal merekam: " + e2.message);
+      return;
+    }
+  }
+
+  mediaRecorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) recChunks.push(ev.data); };
+  mediaRecorder.onstop = () => {
+    isRecording = false;
+    recBadgeEl.style.display = "none";
+    recBtn.classList.remove("recording");
+    recLabel.textContent = "Rekam";
+    if (activeStream) activeStream.getTracks().forEach(tr => tr.stop());
+
+    if (!recChunks.length) return;
+    const actualType = mediaRecorder.mimeType || mimeType || "video/mp4";
+    const ext = actualType.includes("mp4") ? "mp4" : "webm";
+    const blob = new Blob(recChunks, { type: actualType });
+    if (lastRecUrl) URL.revokeObjectURL(lastRecUrl);
+    lastRecUrl = URL.createObjectURL(blob);
+    const filename = `reaction-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.${ext}`;
+    lastRecFile = new File([blob], filename, { type: actualType });
+
+    recPreviewEl.src = lastRecUrl;
+    recPreviewEl.play().catch(() => {});
+    shareVidBtn.style.display = (navigator.canShare && navigator.canShare({ files: [lastRecFile] })) ? "inline-block" : "none";
+    recModalEl.style.display = "flex";
+    toast("🎬 Video siap!");
+  };
+
+  try {
+    mediaRecorder.start(250);
+  } catch (e) {
+    mediaRecorder.start();
+  }
+  recBadgeEl.style.display = "flex";
+  recBtn.classList.add("recording");
+  recLabel.textContent = "Stop";
+  toast("🔴 Mulai rekam");
+}
+
+function stopRecording() {
+  if (!isRecording || !mediaRecorder) return;
+  try {
+    if (mediaRecorder.state !== "inactive") mediaRecorder.stop();
+  } catch (e) {
+    isRecording = false;
+    recBadgeEl.style.display = "none";
+    recBtn.classList.remove("recording");
+    recLabel.textContent = "Rekam";
+  }
+}
+
+saveVidBtn.onclick = () => {
+  if (!lastRecUrl || !lastRecFile) return;
+  const a = document.createElement("a");
+  a.href = lastRecUrl;
+  a.download = lastRecFile.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+};
+
+shareVidBtn.onclick = async () => {
+  if (!lastRecFile || !navigator.share) return;
+  try {
+    await navigator.share({ files: [lastRecFile], title: "Reactions ala iPhone" });
+  } catch (e) {}
+};
+
+closeModalBtn.onclick = () => {
+  recPreviewEl.pause();
+  recModalEl.style.display = "none";
+};
+
+/* ================= Tombol ================= */
+const MANUAL = [["❤️","hearts"],["👍","thumbup"],["👎","thumbdown"],["🎈","balloons"],
+                ["🌧️","rain"],["🎉","confetti"],["🎆","fireworks"],["🤘","laser"]];
+const bar = document.getElementById("bar");
+for (const [emoji, name] of MANUAL) {
+  const b = document.createElement("button");
+  b.textContent = emoji; b.title = name;
+  b.onclick = () => { audioInit(); anchor = null; trigger(name, MANUAL_MS); };
+  bar.appendChild(b);
+}
+
+const recBtn = document.createElement("button");
+recBtn.id = "recBtn";
+recBtn.className = "txt";
+const recDot = document.createElement("span");
+recDot.id = "recDot";
+const recLabel = document.createElement("span");
+recLabel.textContent = "Rekam";
+recBtn.append(recDot, recLabel);
+recBtn.onclick = () => { if (isRecording) stopRecording(); else startRecording(); };
+bar.appendChild(recBtn);
+
+const flipBtn = document.createElement("button");
+flipBtn.className = "txt";
+flipBtn.textContent = "🔁 Kamera";
+flipBtn.onclick = () => {
+  facingMode = facingMode === "user" ? "environment" : "user";
+  video.classList.toggle("rear", facingMode !== "user");
+  startCamera();
+};
+bar.appendChild(flipBtn);
+
+const muteBtn = document.createElement("button");
+muteBtn.textContent = "🔊"; muteBtn.title = "suara";
+muteBtn.onclick = () => { audioInit(); muted = !muted; muteBtn.textContent = muted ? "🔇" : "🔊";
+  if (master) master.gain.setTargetAtTime(muted ? 0 : VOLUME, AC.currentTime, 0.05);
+  if (!muted) setTimeout(sfx.hello, 150); };
+bar.appendChild(muteBtn);
+
+let debug = false;
+const dbgBtn = document.createElement("button");
+dbgBtn.className = "txt"; dbgBtn.textContent = "Debug: OFF";
+dbgBtn.onclick = () => { debug = !debug; dbgBtn.textContent = "Debug: " + (debug ? "ON" : "OFF"); };
+bar.appendChild(dbgBtn);
+
+document.getElementById("retryCamBtn").onclick = () => { startCamera(); };
+document.getElementById("hideWarnBtn").onclick = () => { camWarnEl.style.display = "none"; };
+
+/* ================= Debug overlay ================= */
+let lastLandmarks = [], lastLabels = [], fps = 0, detMs = 0;
+function drawDebug() {
+  if (!debug) return;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return;
+  const s = Math.max(W / vw, H / vh), ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
+  const mapX = nx => facingMode === "user" ? W - (nx * vw * s + ox) : (nx * vw * s + ox);
+  ctx.fillStyle = "#00ff88";
+  for (let h = 0; h < lastLandmarks.length; h++) {
+    const lm = lastLandmarks[h];
+    for (let i = 0; i < lm.length; i++) {
+      ctx.fillRect(mapX(lm[i].x) - 2, lm[i].y * vh * s + oy - 2, 4, 4);
+    }
+  }
+  ctx.font = "bold 16px system-ui"; ctx.fillStyle = "#fff";
+  for (let h = 0; h < lastLandmarks.length; h++) {
+    const p0 = lastLandmarks[h][0];
+    ctx.fillText(lastLabels[h] || "", mapX(p0.x) - 20, p0.y * vh * s + oy + 24);
+  }
+  ctx.font = "12px system-ui";
+  ctx.fillText(`render ${fps.toFixed(0)} fps · deteksi ${detMs.toFixed(0)} ms`, 12, H - 95);
+}
+
+/* ================= Segmentasi Orang ================= */
+let segmenter = null;
+const maskCanvas = document.createElement("canvas");
+const maskCtx = maskCanvas.getContext("2d");
+let maskImg = null, hasMask = false;
+
+function updatePersonMask(t) {
+  if (!segmenter || !cameraReady) return;
+  const res = segmenter.segmentForVideo(video, t);
+  try {
+    const masks = res.confidenceMasks;
+    if (!masks || !masks.length) return;
+    const m = masks[0];
+    const mw = m.width, mh = m.height;
+    if (maskCanvas.width !== mw || maskCanvas.height !== mh) {
+      maskCanvas.width = mw; maskCanvas.height = mh;
+      maskImg = maskCtx.createImageData(mw, mh);
+    }
+    const src = m.getAsFloat32Array();
+    const dst = maskImg.data;
+    const mirror = facingMode === "user";
+    for (let y = 0; y < mh; y++) {
+      const rowOff = y * mw;
+      for (let x = 0; x < mw; x++) {
+        const conf = src[rowOff + x];
+        const a = conf <= 0.35 ? 0 : (conf >= 0.75 ? 255 : ((conf - 0.35) * 637.5) | 0);
+        const dx = mirror ? (mw - 1 - x) : x;
+        const di = (rowOff + dx) << 2;
+        dst[di + 3] = a;
+      }
+    }
+    maskCtx.putImageData(maskImg, 0, 0);
+    hasMask = true;
+  } finally {
+    if (res && res.close) res.close();
+  }
+}
+
+/* ================= Kamera (dengan diagnosa jelas untuk HP) ================= */
+let recognizer = null, modelsLoading = false;
+
+function showCamWarning(htmlMsg) {
+  camWarnTextEl.innerHTML = htmlMsg;
+  camWarnEl.style.display = "block";
+}
+
+async function startCamera() {
+  cameraReady = false;
+  if (video.srcObject) {
+    try { video.srcObject.getTracks().forEach(t => t.stop()); } catch (e) {}
+    video.srcObject = null;
+  }
+
+  // 1. Cek apakah dibuka lewat file:// atau http:// biasa (penyebab utama kamera hilang di HP)
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    const proto = location.protocol;
+    const reason = (proto === "file:" || proto === "content:")
+      ? "File HTML ini dibuka langsung dari penyimpanan HP (<code>" + proto + "</code>). Browser HP memblokir kamera jika tidak dibuka lewat alamat <b>HTTPS</b>."
+      : "Browser ini memblokir kamera karena halaman tidak menggunakan <b>HTTPS</b>.";
+    showCamWarning(
+      "<b>Kamera diblokir browser HP:</b><br>" + reason +
+      "<br>Solusi: Upload file ini ke <b>GitHub Pages / Netlify</b> (HTTPS), atau buka di Chrome/Safari lewat server HTTPS. Sementara ini tombol emoji & rekam tetap aktif."
+    );
+    setStatus("Mode tanpa kamera aktif — tekan tombol emoji di bawah.");
+    return false;
+  }
+
+  setStatus("Membuka kamera HP…");
+  const constraintsList = [
+    { video: { facingMode: { ideal: facingMode }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+    { video: { facingMode }, audio: false },
+    { video: true, audio: false }
+  ];
+
+  let stream = null, lastErr = null;
+  for (const c of constraintsList) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(c);
+      if (stream) break;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+
+  if (!stream) {
+    const name = lastErr && lastErr.name ? lastErr.name : "";
+    let hint = "Pastikan izin kamera diaktifkan di pengaturan browser (ikon gembok di sebelah alamat web).";
+    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      hint = "Perangkat kamera tidak ditemukan pada browser ini.";
+    } else if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+      hint = "Izin kamera ditolak. Ketuk ikon <b>gembok / pengaturan situs</b> di address bar, izinkan Kamera, lalu muat ulang.";
+    } else if (name === "NotReadableError" || name === "TrackStartError") {
+      hint = "Kamera sedang dipakai aplikasi lain. Tutup aplikasi kamera lain lalu coba lagi.";
+    }
+    showCamWarning("<b>Kamera tidak dapat dibuka:</b><br>" + hint);
+    setStatus("Kamera tidak tersedia — gunakan tombol emoji di bawah.");
+    return false;
+  }
+
+  video.srcObject = stream;
+  try {
+    await video.play();
+  } catch (e) {}
+  cameraReady = true;
+  camWarnEl.style.display = "none";
+  setStatus(recognizer ? "Siap. Tunjukkan tangan ke kamera." : "Kamera aktif! Memuat AI deteksi tangan…");
+  return true;
+}
+
+async function loadModels() {
+  if (recognizer || modelsLoading) return;
+  modelsLoading = true;
+  try {
+    const { GestureRecognizer, ImageSegmenter, FilesetResolver } =
+      await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
+    setStatus("Memuat model AI… (beberapa detik)");
+    const fileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    const makeGesture = delegate => GestureRecognizer.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath:
+        "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task",
+        delegate }, runningMode: "VIDEO", numHands: 2 });
+    try { recognizer = await makeGesture("GPU"); } catch (e) { recognizer = await makeGesture("CPU"); }
+
+    const makeSeg = (url, delegate) => ImageSegmenter.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: url, delegate },
+      runningMode: "VIDEO", outputCategoryMask: false, outputConfidenceMasks: true
+    });
+    const segUrl1 = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite";
+    const segUrl2 = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter_landscape/float16/1/selfie_segmenter_landscape.tflite";
+    makeSeg(segUrl1, "GPU")
+      .catch(() => makeSeg(segUrl2, "GPU"))
+      .catch(() => makeSeg(segUrl1, "CPU"))
+      .then(s => { segmenter = s; })
+      .catch(() => {});
+
+    setStatus(cameraReady ? "Siap. Jauhkan tangan dari wajah, kepalkan jari." : "Siap (mode tombol emoji).");
+  } catch (e) {
+    setStatus("AI gestur tidak termuat (offline) — tombol emoji tetap aktif.");
+  } finally {
+    modelsLoading = false;
+  }
+}
+
+async function init() {
+  const ok = await startCamera();
+  if (ok) loadModels();
+}
+
+let lastStatus = "";
+function setStatus(s) { if (s !== lastStatus) { lastStatus = s; statusEl.textContent = s; } }
+
+const history = [];
+let hintShown = "";
+let lastDetect = 0, lastSeg = 0, lastFrame = now(), lastVT = -1, lastSegVT = -1;
+function detect(t) {
+  const t0 = now();
+  const res = recognizer.recognizeForVideo(video, t);
+  detMs = detMs * 0.8 + (now() - t0) * 0.2;
+  lastLandmarks = res.landmarks;
+  lastLabels = res.landmarks.map((lm, i) => handLabel(lm, res.gestures[i], res.worldLandmarks && res.worldLandmarks[i]));
+  const name = classify(res.landmarks, lastLabels);
+  history.push(name); if (history.length > HIST) history.shift();
+  if (res.landmarks.length) {
+    let sx = 0, sy = 0;
+    for (let i = 0; i < res.landmarks.length; i++) { sx += res.landmarks[i][9].x; sy += res.landmarks[i][9].y; }
+    anchor = toCanvas(sx / res.landmarks.length, sy / res.landmarks.length);
+  }
+  const chosen = decide(history, isActive);
+  if (chosen) { trigger(chosen, KEEP_MS); setStatus("Terdeteksi: " + chosen); }
+  else setStatus(lastLabels.length ? "Tangan: " + lastLabels.join(" + ") : "Siap. Tunjukkan tangan ke kamera.");
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  if (document.hidden) { lastFrame = now(); return; }
+  const t = now();
+  const dt = Math.min(50, t - lastFrame); lastFrame = t;
+  const k = dt / 16.67;
+  const hv = (AC && AC.state === "running") || muted ? "none" : "block";
+  if (hv !== hintShown) { hintShown = hv; audioHintEl.style.display = hv; }
+  fps = fps * 0.9 + (1000 / Math.max(1, dt)) * 0.1;
+
+  let didGesture = false;
+  if (cameraReady && recognizer && video.readyState >= 2 && t - lastDetect >= Math.max(DETECT_INTERVAL, detMs * 2.5) && video.currentTime !== lastVT) {
+    lastDetect = t; lastVT = video.currentTime; didGesture = true;
+    try { detect(t); } catch (e) { setStatus("Error deteksi: " + e.message); }
+  }
+
+  if (!didGesture && cameraReady && segmenter && (isActive("laser") || laserI > 0.02) && video.readyState >= 2 && t - lastSeg >= SEG_INTERVAL && video.currentTime !== lastSegVT) {
+    lastSeg = t; lastSegVT = video.currentTime;
+    try { updatePersonMask(t); } catch (e) {}
+  }
+
+  ctx.clearRect(0, 0, W, H);
+  emit(k); drawLaser(k); drawRain(k); drawParts(k); updateSparks(k); drawSparks(); drawFlash(k);
+  drawRecordFrame(t);
+  drawDebug();
+}
+
+document.getElementById("startBtn").onclick = () => {
+  document.getElementById("start").style.display = "none";
+  audioInit(); init();
+};
+window.__rx = { isActive, trigger, parts, history, level, makeBolt, sfx, startRecording, stopRecording,
+  get rainI() { return rainI; }, get audio() { return !!AC; } };
+loop();
+</script>
+</body>
+</html>
